@@ -304,7 +304,7 @@ $('micBtn').onclick=async()=>{
  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;clearInterval(loop);audio.close();audio=null;$('micBtn').textContent='Turn on microphone';$('status').textContent='Microphone off.';return}
  try{
   audio=new(window.AudioContext||window.webkitAudioContext)();audio.resume();
-  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}});
   an=audio.createAnalyser();an.fftSize=16384;an.smoothingTimeConstant=0;audio.createMediaStreamSource(stream).connect(an);
   const buf=new Float32Array(1024),probe=audio.createAnalyser();probe.fftSize=1024;audio.createMediaStreamSource(stream).connect(probe);
   loop=setInterval(()=>{
