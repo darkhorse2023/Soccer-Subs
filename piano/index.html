@@ -309,7 +309,7 @@ $('micBtn').onclick=async()=>{
   const buf=new Float32Array(1024),probe=audio.createAnalyser();probe.fftSize=1024;audio.createMediaStreamSource(stream).connect(probe);
   loop=setInterval(()=>{
    probe.getFloatTimeDomainData(buf);const rms=Math.hypot(...buf)/32,now=performance.now();
-   if(rms>.015&&rms>level*1.7&&now-lastOnset>250){lastOnset=now;const id=pid;setTimeout(()=>{if(id==pid&&an)pitches().forEach(m=>input(m,550))},220)}
+   if(rms>.004&&rms>level*1.5&&now-lastOnset>250){lastOnset=now;const id=pid;setTimeout(()=>{if(id==pid&&an)pitches().forEach(m=>input(m,550))},220)}
    level=level*.7+rms*.3;
   },25);
   $('micBtn').textContent='Turn off microphone';$('status').textContent='Listening.';
