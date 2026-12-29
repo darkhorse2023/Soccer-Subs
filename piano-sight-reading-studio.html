@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Piano Sight Reading Studio</title>
+<style>
+:root{--bg:#173b3f;--paper:#fbfcf8;--ink:#152226;--brass:#e0ab2f;--ok:#23855a;--no:#c23b32}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Avenir Next",system-ui,sans-serif;min-height:100dvh;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+main{max-width:1100px;margin:auto}
+h1{color:var(--paper);font:600 clamp(24px,4vw,36px) Didot,"Bodoni 72",Georgia,serif;margin:4px 0 12px}
+h2{font-size:18px;margin:0 0 8px}
+section{background:var(--paper);border-radius:10px;padding:14px;margin-bottom:12px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;align-items:start}
+button,select,input{font:inherit;min-height:44px;border:1px solid #9fb0ad;border-radius:8px;background:#fff;color:var(--ink);padding:6px 12px}
+button{touch-action:manipulation}
+button.on{background:var(--bg);color:#fff}
+.go{background:var(--brass);border-color:var(--brass);font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
+.row>b{min-width:80px}
+svg{display:block;width:100%;max-height:42dvh;touch-action:none;user-select:none}
+.hud{display:flex;justify-content:space-around;color:#fff;margin:8px 0;font-size:14px;text-align:center}
+.hud b{display:block;font-size:30px;font-variant-numeric:tabular-nums}
+#marks{display:flex;gap:16px}#marks button{flex:1;min-height:96px;font-size:30px;font-weight:700;color:#fff;border:0}
+#end{text-align:center}#end h1{font-size:clamp(36px,7vw,60px)}#best{font-size:clamp(30px,6vw,48px)}#which{font-size:22px}
+#result{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:16px}
+#result div{background:#e6eeeb;border-radius:10px;padding:12px}
+#result div:first-child{grid-column:1/-1}
+#result span{font-size:24px}#result b{display:block;font-size:clamp(56px,12vw,96px);line-height:1.1}
+#result div:first-child b{font-size:clamp(90px,20vw,160px)}
+#end button{flex:1;min-height:72px;font-size:24px}
+#medal{font-size:110px;line-height:1.2;animation:pop .9s cubic-bezier(.2,2,.4,1)}#extra{font-size:22px;font-weight:700}
+@keyframes pop{from{transform:scale(0) rotate(-30deg)}}
+@media(prefers-reduced-motion:reduce){#medal{animation:none}}
+#stave{max-height:62dvh}
+#sheet{border:5px solid transparent;margin-bottom:8px}
+#sheet.part{border-color:#e0ab2f}#sheet.ok{border-color:var(--ok)}#sheet.no{border-color:var(--no)}
+#msg{text-align:center;min-height:24px;font-weight:600}
+#piano{position:relative;display:flex;height:clamp(150px,30dvh,260px);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.w{flex:1;background:#fff;border:1px solid #556;border-radius:0 0 6px 6px;display:flex;align-items:flex-end;justify-content:center;font-size:11px;padding-bottom:6px}
+.k{position:absolute;top:0;height:62%;background:var(--ink);z-index:2;border-radius:0 0 4px 4px}
+.mid{background:#ffe7a8}.down{background:#8fc7c0!important}.q{background:var(--brass)!important}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap}
+td,th{padding:6px 8px;border-bottom:1px solid #d5ddda;text-align:left}
+canvas{z-index:20;position:fixed;inset:0;pointer-events:none;width:100%;height:100%}
+[hidden]{display:none!important}
+#game:not([hidden]){display:flex;flex-direction:column;height:calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)))}
+#game>*{flex-shrink:0}#game .row,#game .hud{margin:0 0 6px}
+#game #sheet{flex:1 1 0;min-height:0;display:flex;flex-direction:column;padding:6px}
+#game #stave{flex:1 1 0;min-height:0;height:0;max-height:none}
+#game #piano{height:clamp(120px,28dvh,240px)}
+</style>
+</head>
+<body>
+<main>
+<div id="setup">
+<h1>Piano Sight Reading Studio</h1>
+<div class="cols">
+<section>
+<div class="row"><b>First name</b><input id="name" maxlength="15" placeholder="First name only" aria-label="First name only" autocomplete="off"></div>
+<div class="row" data-k="mode"><b>Clef</b></div>
+<div class="row" data-k="notes"><b>Prompt</b></div>
+<div class="row" data-k="dur"><b>Timer</b></div>
+<div class="row" data-k="judge"><b>Marking</b></div>
+<div class="row" data-k="keys"><b>Keyboard</b></div>
+<div class="row"><b>Input</b><button id="micBtn">Turn on microphone</button><span id="status">Turn on the microphone, or show the keyboard.</span></div>
+<button class="go" id="start" style="width:100%">Start practice</button>
+</section>
+<section>
+<h2>Note range</h2>
+<div class="row" id="presets"></div>
+<div class="row" data-k="edit"><b>Tap sets</b></div>
+<svg id="picker" viewBox="0 0 360 270"></svg>
+<div class="row" id="steps"></div>
+</section>
+</div>
+<section>
+<h2>Leaderboard</h2>
+<div class="row"><select id="fm"></select><select id="fd"></select><button id="reset">Reset leaderboard</button></div>
+<div class="scroll"><table id="board"></table></div>
+</section>
+</div>
+
+<div id="game" hidden>
+<div class="row" style="justify-content:space-between"><button id="exit">‹ Exit to Setup</button><button id="score">Exit &amp; Score</button></div>
+<div class="hud"><div><b id="time"></b>Time</div><div><b id="good"></b>Correct</div><div><b id="bad"></b>Wrong</div><div><b id="acc"></b>Accuracy</div></div>
+<section id="sheet"><svg id="stave" viewBox="0 0 360 270"></svg><div id="msg" aria-live="polite"></div></section>
+<div id="marks"><button id="cross" style="background:var(--no)">✗ Wrong</button><button id="half" style="background:#9a6a00">1 right</button><button id="tickBtn" style="background:var(--ok)">✓ Correct</button></div>
+<div id="piano"></div>
+</div>
+
+<div id="end" hidden>
+<h1>Time to take a bow</h1>
+<section><div id="medal"></div><h2 id="best"></h2><p id="extra"></p><p id="which"></p><div id="result"></div>
+<div class="row"><button class="go" id="again">Play Again</button><button id="back">Change Range / Setup</button></div></section>
+</div>
+</main>
+<canvas id="fx"></canvas>
+<script>
+const $=id=>document.getElementById(id),L='CDEFGAB',ST=[0,2,4,5,7,9,11];
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const nm=n=>L[n%7]+Math.floor(n/7), midi=n=>12*(Math.floor(n/7)+1)+ST[n%7];
+const midiName=m=>['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][m%12]+(Math.floor(m/12)-1);
+const MODES={treble:'Treble',bass:'Bass',grand:'Grand Staff'};
+const LIM={treble:[26,42],bass:[14,30],grand:[14,42]};
+const PRE={treble:[['C position',28,32],['On the staff',30,38],['Wide',26,42]],bass:[['C position',21,25],['On the staff',18,26],['Wide',14,30]],grand:[['Around middle C',21,32],['On the staves',18,38],['Wide',14,42]]};
+const cfg=Object.assign({mode:'treble',notes:1,dur:60,judge:0,keys:0,edit:'lo',ranges:{treble:[28,38],bass:[18,28],grand:[21,35]}},load('psr-cfg',{}));
+const range=()=>cfg.ranges[cfg.mode];
+
+/* Stave drawing: a "note" is {n: diatonic index, c: 't' or 'b'} */
+function geo(){return cfg.mode=='grand'?{t:108,b:204}:cfg.mode=='treble'?{t:158}:{b:158}}
+const line=(x1,y,x2)=>`<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="#152226" stroke-width="1.3"/>`;
+function draw(svg,notes){
+ const g=geo();let s='';
+ for(const c in g){const y=g[c];
+  for(let i=0;i<5;i++)s+=line(24,y-i*12,340);
+  s+=c=='t'
+   ?`<g transform="translate(55 ${y-12})" fill="none" stroke="#152226" stroke-width="3" stroke-linecap="round"><path d="M2 2C-6 2-6-9 3-9C13-9 15 10 0 11C-15 11-17-8-3-20C10-32 11-44 5-48C-1-48-3-38-1-28L7 18C9 30-4 32-6 25"/><circle cx="-3" cy="24" r="2.5"/></g>`
+   :`<g transform="translate(42 ${y-36})"><circle r="5"/><path d="M-3 0C-3-16 22-16 22 3C22 18 8 28-6 34" fill="none" stroke="#152226" stroke-width="3.5"/><circle cx="30" cy="-6" r="3"/><circle cx="30" cy="6" r="3"/></g>`;
+ }
+ if(g.t&&g.b)s+=`<path d="M22 60C6 70 24 120 8 132C24 144 6 194 22 204" fill="none" stroke="#152226" stroke-width="4"/><path d="M24 60V204M340 60V204" stroke="#152226"/>`;
+ for(const o of notes){
+  const base=o.c=='t'?30:18,y=g[o.c]-(o.n-base)*6;
+  const x=(o.x||200)+(notes.some(p=>p!=o&&p.c==o.c&&o.n-p.n==1)?17:0);
+  for(let k=base-2;k>=o.n;k-=2)s+=line(x-14,g[o.c]-(k-base)*6,x+14);
+  for(let k=base+10;k<=o.n;k+=2)s+=line(x-14,g[o.c]-(k-base)*6,x+14);
+  s+=`<ellipse cx="${x}" cy="${y}" rx="9" ry="6" fill="#152226"/><ellipse cx="${x}" cy="${y}" rx="3.5" ry="4.5" transform="rotate(-35 ${x} ${y})" fill="#fbfcf8"/>`;
+  if(o.t)s+=`<text x="${x}" y="260" text-anchor="middle" font-size="14">${o.t}</text>`;
+ }
+ svg.innerHTML=s;
+}
+
+/* Setup */
+function setRange(which,n){
+ const r=range(),[a,b]=LIM[cfg.mode],i=which=='lo'?0:1;
+ r[i]=Math.max(a,Math.min(b,n));
+ if(cfg.mode=='grand')r[i]=i?Math.max(28,r[i]):Math.min(28,r[i]);
+ if(r[1]-r[0]<1){if(i)r[0]=Math.max(a,r[1]-1),r[1]=r[0]+1;else r[1]=Math.min(b,r[0]+1),r[0]=r[1]-1}
+ setup();
+}
+const clefFor=n=>cfg.mode=='grand'?(n>=28?'t':'b'):cfg.mode[0];
+function btn(parent,text,on,fn){const b=document.createElement('button');b.textContent=text;if(on)b.className='on';b.onclick=fn;parent.append(b)}
+function setup(){
+ const opts={mode:Object.entries(MODES),notes:[[1,'Single note'],[2,'2 notes']],dur:[15,30,60,90].map(d=>[d,d+'s']),edit:[['lo','Lowest'],['hi','Highest']],keys:[[0,'Hidden'],[1,'Shown']],judge:[[0,'App listens'],[1,'Teacher ✓ ✗']]};
+ document.querySelectorAll('[data-k]').forEach(row=>{const k=row.dataset.k;row.querySelectorAll('button').forEach(b=>b.remove());
+  opts[k].forEach(([v,t])=>btn(row,t,cfg[k]==v,()=>{cfg[k]=v;setup()}))});
+ $('presets').innerHTML='';
+ PRE[cfg.mode].forEach(([t,a,b])=>btn($('presets'),t,range()[0]==a&&range()[1]==b,()=>{cfg.ranges[cfg.mode]=[a,b];setup()}));
+ $('steps').innerHTML='';
+ ['lo','hi'].forEach((w,i)=>{const n=range()[i],s=$('steps');s.append(i?' Highest ':'Lowest ');btn(s,'−',0,()=>setRange(w,n-1));s.append(nm(n));btn(s,'+',0,()=>setRange(w,n+1))});
+ draw($('picker'),range().map((n,i)=>({n,c:clefFor(n),x:150+i*100,t:(i?'High ':'Low ')+nm(n)})));
+ save('psr-cfg',cfg);board();
+}
+$('picker').onpointerdown=e=>{
+ const p=new DOMPoint(e.clientX,e.clientY).matrixTransform($('picker').getScreenCTM().inverse()),g=geo();
+ const c=cfg.mode=='grand'?(p.y<132?'t':'b'):cfg.mode[0];
+ setRange(cfg.edit,Math.round((g[c]-p.y)/6)+(c=='t'?30:18));
+};
+$('name').value=String(load('psr-name','')).trim().split(/\s+/)[0];
+$('name').oninput=e=>{e.target.value=e.target.value.replace(/\s/g,'');save('psr-name',e.target.value)};
+
+/* Leaderboard */
+const fill=(el,all,list)=>el.innerHTML=`<option value="">${all}</option>`+list.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');
+fill($('fm'),'All modes',Object.entries(MODES));fill($('fd'),'All durations',[15,30,60,90].map(d=>[d,d+'s']));
+const esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+function board(){
+ const rows=load('psr-board',[]).filter(r=>(!$('fm').value||r.m==$('fm').value)&&(!$('fd').value||r.d==$('fd').value)).sort((a,b)=>b.s-a.s||b.a-a.a).slice(0,25);
+ $('board').innerHTML='<tr>'+['Rank','Player','Mode','Notes','Time','Score','Accuracy','Date'].map(h=>`<th>${h}</th>`).join('')+'</tr>'+(rows.map((r,i)=>'<tr>'+[i+1,esc(r.p),MODES[r.m],r.k==1?'Single':'2 notes',r.d+'s'+(r.early?' (ended early)':''),r.s,r.a+'%',esc(r.dt)].map(v=>`<td>${v}</td>`).join('')+'</tr>').join('')||'<tr><td colspan="8">No scores yet. Finish a run to add one.</td></tr>');
+}
+$('fm').onchange=$('fd').onchange=board;
+let armed;
+$('reset').onclick=e=>{const b=e.target;if(!armed){armed=setTimeout(()=>{armed=0;b.textContent='Reset leaderboard'},3000);b.textContent='Tap again to erase all';return}clearTimeout(armed);armed=0;b.textContent='Reset leaderboard';save('psr-board',[]);board()};
+
+/* Game */
+let playing=false,target=[],queue=new Set(),grace,lock=0,pid=0,good=0,bad=0,endAt=0,tick,last='';
+const rand=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+function next(){
+ const [lo,hi]=range();let t,key;
+ do{
+  if(cfg.mode=='grand'){
+   const b={n:rand(lo,28),c:'b'},u={n:rand(28,hi),c:'t'};
+   t=cfg.notes==2?[b,u]:[Math.random()<.5?b:u];
+  }else{t=[{n:rand(lo,hi),c:cfg.mode[0]}];if(cfg.notes==2)t.push({n:rand(lo,hi),c:cfg.mode[0]})}
+  key=t.map(o=>o.c+o.n).join();
+ }while(key==last||(t[1]&&(t[0].n==t[1].n||Math.abs(t[0].n-t[1].n)>(cfg.mode=='grand'?99:7))));
+ last=key;target=t;pid++;queue.clear();paint();$('stave').setAttribute('viewBox',cfg.mode=='grand'?'0 24 360 216':'0 72 360 124');draw($('stave'),t);
+}
+function hud(){const n=good+bad;$('good').textContent=good;$('bad').textContent=bad;$('acc').textContent=(n?Math.round(100*good/n):0)+'%'}
+function paint(){document.querySelectorAll('[data-m]').forEach(k=>k.classList.toggle('q',queue.has(+k.dataset.m)))}
+function input(m,windowMs){
+ if(cfg.judge||!playing||performance.now()<lock||queue.has(m))return;
+ queue.add(m);paint();
+ if(queue.size>=target.length)judge();
+ else if(queue.size==1)grace=setTimeout(judge,windowMs);
+}
+function judge(){
+ clearTimeout(grace);if(!playing)return;
+ const want=target.map(o=>midi(o.n)),hit=want.filter(m=>queue.has(m)).length,ok=hit==want.length;
+ good+=hit;bad+=want.length-hit;
+ $('msg').textContent=target.map(o=>(queue.has(midi(o.n))?'✓ ':'✗ ')+nm(o.n)).join('   ')+(ok?'':' · you played '+[...queue].map(midiName).join(' + '));
+ $('sheet').className=ok?'ok':hit?'part':'no';const id=pid+1;setTimeout(()=>{if(pid==id)$('sheet').className=''},450);
+ lock=performance.now()+220;hud();next();
+}
+let synth;
+function wake(){const C=window.AudioContext||window.webkitAudioContext;if(C){synth=synth||new C();synth.resume()}}
+function play(m){
+ if(!synth)return;lastOnset=performance.now()+1200; // stop the mic hearing the app's own note
+ const t=synth.currentTime,f=440*2**((m-69)/12);
+ [[1,.3],[2,.1],[3,.04]].forEach(([h,v])=>{const o=synth.createOscillator(),g=synth.createGain();o.type='triangle';o.frequency.value=f*h;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+1.2);
+  o.connect(g).connect(synth.destination);o.start(t);o.stop(t+1.25)});
+}
+function piano(){
+ const p=$('piano');p.hidden=!cfg.keys||!!cfg.judge;$('marks').hidden=!cfg.judge;const two=cfg.notes==2;$('half').hidden=!two;$('cross').textContent=two?'✗ Both wrong':'✗ Wrong';$('tickBtn').textContent=two?'✓ Both right':'✓ Correct';
+ const [lo,hi]=range(),a=Math.floor(lo/7)*7,b=Math.floor(hi/7)*7+6,count=b-a+1;p.innerHTML='';
+ const key=(m,cls,text)=>{const k=document.createElement('div');k.className=cls;k.dataset.m=m;k.textContent=text;
+  k.onpointerdown=e=>{e.preventDefault();k.classList.add('down');play(m);input(m,500)};
+  k.onpointerup=k.onpointercancel=k.onpointerleave=()=>k.classList.remove('down');p.append(k);return k};
+ for(let n=a;n<=b;n++){
+  const m=midi(n);key(m,'w'+(m==60?' mid':''),n%7==0?nm(n):'');
+  if(![2,6].includes(n%7)&&n<b){const k=key(m+1,'k','');k.style.width=60/count+'%';k.style.left=(n-a+.7)*100/count+'%'}
+ }
+}
+const show=id=>['setup','game','end'].forEach(s=>$(s).hidden=s!=id);
+function stop(){playing=false;clearInterval(tick);clearTimeout(grace)}
+function start(){
+ if(!cfg.judge&&!cfg.keys&&!stream&&!navigator.requestMIDIAccess){show('setup');$('status').textContent='Turn on the microphone, show the keyboard, or choose Teacher marking.';return}
+ stop();wake();midiInit();audio&&audio.resume();
+ playing=true;good=bad=0;last='';lock=0;endAt=performance.now()+cfg.dur*1000;
+ show('game');scrollTo(0,0);piano();hud();$('msg').textContent='';$('sheet').className='';next();
+ const clock=()=>{const left=Math.max(0,endAt-performance.now());$('time').textContent=Math.ceil(left/1000)+'s';if(!left)finish()};
+ tick=setInterval(clock,100);clock();
+}
+function finish(){
+ const early=performance.now()<endAt;stop();
+ const total=good+bad,a=total?Math.round(100*good/total):0,p=$('name').value.trim()||'Player',all=load('psr-board',[]);
+ const prev=Math.max(0,...all.filter(r=>r.p==p&&r.m==cfg.mode&&r.k==cfg.notes&&r.d==cfg.dur).map(r=>r.s));
+ if(total){all.push({p,m:cfg.mode,k:cfg.notes,d:cfg.dur,s:good,a,early,dt:new Date().toLocaleDateString()});save('psr-board',all.slice(-500))}
+ const pb=good>prev,perfect=total>0&&good==total;
+ const place=good?1+all.slice(0,-1).filter(r=>r.m==cfg.mode&&r.k==cfg.notes&&r.d==cfg.dur&&(r.s>good||r.s==good&&r.a>=a)).length:0;
+ const win=place&&place<4?place:pb?'pb':perfect?'perfect':0;
+ const [icon,title]={1:['🏆','New top score!'],2:['🥈','2nd place!'],3:['🥉','3rd place!'],pb:['⭐','New personal best!'],perfect:['🎈','100% accuracy!'],0:['🎹','Run complete']}[win];
+ $('medal').textContent=icon;$('best').textContent=title;
+ $('extra').textContent=[pb&&win!='pb'&&'New personal best',perfect&&win!='perfect'&&'100% accuracy'].filter(Boolean).join(' • ');
+ $('result').innerHTML=[['Accuracy',a+'%'],['Correct',good],['Wrong',bad],['Total',total],['Personal best',Math.max(prev,good)]].map(([t,v])=>`<div><span>${t}</span><b>${v}</b></div>`).join('');
+ $('which').textContent=`${MODES[cfg.mode]}, ${cfg.notes==1?'single note':'2 notes'}, ${cfg.dur}s`;
+ show('end');board();if(win)celebrate(win);
+}
+let party=0;
+function celebrate(type){
+ if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+ const c=$('fx'),x=c.getContext('2d'),W=c.width=innerWidth,H=c.height=innerHeight,me=++party;
+ const R=Math.random,pick=l=>l[Math.floor(R()*l.length)];let bits=[];
+ const add=(n,f)=>{for(let i=0;i<n;i++)bits.push(f(i))};
+ const rain=(n,cols)=>add(n,()=>({x:R()*W,y:-R()*H,vx:R()*2-1,vy:3+R()*4,g:0,c:pick(cols)}));
+ const burst=()=>{const bx=W*(.15+R()*.7),by=H*(.15+R()*.4),col=pick(['#ffd54a','#ff5d8f','#58d6ff','#8cff66']);
+  add(70,()=>{const q=R()*7,v=2+R()*6;return{x:bx,y:by,vx:Math.cos(q)*v,vy:Math.sin(q)*v,g:.09,c:col,dot:1}})};
+ if(type==1){rain(220,['#ffd54a','#f2b705','#fff1a8']);burst()}
+ if(type==2)rain(220,['#e8eef2','#aeb9c2','#7fc4ff']);
+ if(type==3)add(180,i=>({x:i%2?W:0,y:H,vx:(i%2?-1:1)*(2+R()*W/110),vy:-(8+R()*H/70),g:.25,c:pick(['#cd7f32','#f0a860','#fff'])}));
+ if(type=='pb')add(60,()=>({x:R()*W,y:H+R()*H,vx:0,vy:-(3+R()*4),g:0,e:pick(['⭐','🌟','✨'])}));
+ if(type=='perfect')add(30,()=>({x:R()*W,y:H+R()*H*.7,vx:R()-.5,vy:-(2+R()*3),g:0,e:'🎈'}));
+ const t0=performance.now();let shot=t0;
+ (function f(t){
+  if(me!=party)return;x.clearRect(0,0,W,H);if(t-t0>(type==1?8000:5000)||playing)return;
+  if(type==1&&t-shot>600){shot=t;burst()}
+  bits=bits.filter(b=>b.y<H+H);
+  for(const b of bits){b.x+=b.vx;b.y+=b.vy;b.vy+=b.g;
+   if(b.e){x.font='44px sans-serif';x.fillStyle='#000';x.fillText(b.e,b.x+Math.sin(b.y/40)*12,b.y)}
+   else{x.fillStyle=b.c;x.fillRect(b.x,b.y,b.dot?6:11,b.dot?6:17)}}
+  requestAnimationFrame(f)})(t0);
+}
+$('start').onclick=$('again').onclick=start;
+$('exit').onclick=()=>{stop();show('setup')};
+$('score').onclick=finish;
+$('back').onclick=()=>show('setup');
+
+function mark(hit){
+ if(!playing||performance.now()<lock)return;
+ const all=target.length,ok=hit==all;
+ good+=hit;bad+=all-hit;
+ $('msg').textContent=(ok?'✓ Correct: ':hit?'1 of 2 right: ':'✗ It was ')+target.map(o=>nm(o.n)).join(' + ');
+ $('sheet').className=ok?'ok':hit?'part':'no';const id=pid+1;setTimeout(()=>{if(pid==id)$('sheet').className=''},450);
+ lock=performance.now()+300;hud();next();
+}
+$('tickBtn').onclick=()=>mark(target.length);$('half').onclick=()=>mark(1);$('cross').onclick=()=>mark(0);
+
+/* Web MIDI */
+let midiOn=false;
+async function midiInit(){
+ if(midiOn||!navigator.requestMIDIAccess)return;midiOn=true;
+ try{const acc=await navigator.requestMIDIAccess();
+  const bind=()=>acc.inputs.forEach(i=>i.onmidimessage=e=>{const [s,n,v]=e.data;if((s&240)==144&&v)input(n,500)});
+  acc.onstatechange=bind;bind();
+ }catch{midiOn=false}
+}
+
+/* Microphone: onset gate, then harmonic-sum pitch estimate */
+let audio,an,stream,loop,level=0,lastOnset=0;
+$('micBtn').onclick=async()=>{
+ if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;clearInterval(loop);audio.close();audio=null;$('micBtn').textContent='Turn on microphone';$('status').textContent='Microphone off.';return}
+ try{
+  audio=new(window.AudioContext||window.webkitAudioContext)();audio.resume();
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  an=audio.createAnalyser();an.fftSize=16384;an.smoothingTimeConstant=0;audio.createMediaStreamSource(stream).connect(an);
+  const buf=new Float32Array(1024),probe=audio.createAnalyser();probe.fftSize=1024;audio.createMediaStreamSource(stream).connect(probe);
+  loop=setInterval(()=>{
+   probe.getFloatTimeDomainData(buf);const rms=Math.hypot(...buf)/32,now=performance.now();
+   if(rms>.015&&rms>level*1.7&&now-lastOnset>250){lastOnset=now;const id=pid;setTimeout(()=>{if(id==pid&&an)pitches().forEach(m=>input(m,550))},220)}
+   level=level*.7+rms*.3;
+  },25);
+  $('micBtn').textContent='Turn off microphone';$('status').textContent='Listening.';
+ }catch{stream=null;$('status').textContent='Microphone unavailable. Open over https and allow access, or use the keys.'}
+};
+function pitches(){
+ const d=new Float32Array(an.frequencyBinCount);an.getFloatFrequencyData(d);
+ const mag=Array.from(d,v=>10**(v/20)),bin=an.context.sampleRate/an.fftSize,max=Math.max(...mag.slice(10,1500));
+ const near=f=>Math.max(...mag.slice(Math.floor(f*.985/bin),Math.ceil(f*1.015/bin)+1));
+ const found=[];let first=0;
+ for(let i=0;i<(cfg.notes);i++){
+  let best=0,m=0;
+  for(let n=36;n<=84;n++){const f=440*2**((n-69)/12);if(near(f)<max*.08)continue;
+   let s=0;for(let h=1;h<=5;h++)s+=near(f*h)/h;if(s>best)best=s,m=n}
+  if(!m||best<first*.35)break;
+  first=first||best;found.push(m);
+  for(let h=1;h<=6;h++){const f=440*2**((m-69)/12)*h;for(let j=Math.floor(f*.97/bin);j<=Math.ceil(f*1.03/bin);j++)mag[j]=0}
+ }
+ return found;
+}
+setup();
+</script>
+</body>
+</html>
