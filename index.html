@@ -13,8 +13,19 @@ a{display:block;margin:14px 0;padding:22px;border-radius:10px;background:#fbfcf8
 <body>
 <main>
 <h1>Adam’s Apps</h1>
-<a href="soccer/">Soccer scoring</a>
-<a href="piano/">Piano sight reading</a>
+<div id="apps"></div>
 </main>
+<script>
+const USER='darkhorse2023',REPO='soccer-subs';
+const SKIP=['images','img','assets','css','js','docs'];
+const BACKUP=['soccer','piano'];
+const box=document.getElementById('apps');
+const pretty=n=>n.replace(/[-_]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+function show(names){box.innerHTML=names.map(n=>`<a href="${n}/">${pretty(n)}</a>`).join('');}
+fetch(`https://api.github.com/repos/${USER}/${REPO}/contents/`)
+ .then(r=>r.ok?r.json():Promise.reject())
+ .then(list=>{const n=list.filter(f=>f.type==='dir'&&!/^[._]/.test(f.name)&&!SKIP.includes(f.name)).map(f=>f.name);show(n.length?n:BACKUP)})
+ .catch(()=>show(BACKUP));
+</script>
 </body>
 </html>
