@@ -96,7 +96,7 @@ canvas{z-index:20;position:fixed;inset:0;pointer-events:none;width:100%;height:1
 <section><div id="medal"></div><h2 id="best"></h2><p id="extra"></p><p id="which"></p><div id="result"></div>
 <div class="row"><button class="go" id="again">Play Again</button><button id="back">Change Range / Setup</button></div></section>
 </div>
-</main>
+<p style="color:#fff;text-align:center">Version 1.2</p></main>
 <canvas id="fx"></canvas>
 <script>
 const $=id=>document.getElementById(id),L='CDEFGAB',ST=[0,2,4,5,7,9,11];
@@ -310,7 +310,7 @@ $('micBtn').onclick=async()=>{
   loop=setInterval(()=>{
    probe.getFloatTimeDomainData(buf);const rms=Math.hypot(...buf)/32,now=performance.now();
    if(rms>.06&&rms>level*1.5&&now-lastOnset>250){lastOnset=now;const id=pid;setTimeout(()=>{if(id==pid&&an)pitches().forEach(m=>input(m,550))},220)}
-   level=level*.7+rms*.3;
+   level=level*.7+rms*.3;$('status').textContent='Level '+rms.toFixed(3);
   },25);
   $('micBtn').textContent='Turn off microphone';$('status').textContent='Listening.';
  }catch{stream=null;$('status').textContent='Microphone unavailable. Open over https and allow access, or use the keys.'}
