@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mic Test</title>
+<body style="font:22px system-ui;padding:20px;text-align:center">
+<h1>Mic Test</h1>
+<button id="a" style="font:inherit;padding:16px">Start: music mode</button>
+<button id="b" style="font:inherit;padding:16px">Start: voice mode</button>
+<p>Level: <b id="lv">0</b> (loudest: <b id="pk">0</b>)</p>
+<div style="height:30px;background:#ddd"><div id="bar" style="height:30px;width:0;background:#23855a"></div></div>
+<h2 id="note">No note yet</h2>
+<p id="info"></p>
+<script>
+const $=id=>document.getElementById(id);
+async function start(voice){
+ try{
+  const ac=new(window.AudioContext||window.webkitAudioContext)();ac.resume();
+  const st=await navigator.mediaDevices.getUserMedia({audio:voice?true:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}});
+  const an=ac.createAnalyser();an.fftSize=16384;an.smoothingTimeConstant=0;
+  ac.createMediaStreamSource(st).connect(an);
+  const t=new Float32Array(an.fftSize),d=new Float32Array(an.frequencyBinCount),bin=ac.sampleRate/an.fftSize;
+  let peak=0;$('a').disabled=$('b').disabled=true;
+  setInterval(()=>{
+   an.getFloatTimeDomainData(t);
+   const last=t.slice(-2048),rms=Math.hypot(...last)/Math.sqrt(2048);
+   peak=Math.max(peak,rms);
+   $('lv').textContent=rms.toFixed(4);$('pk').textContent=peak.toFixed(4);
+   $('bar').style.width=Math.min(100,rms*1000)+'%';
+   $('info').textContent='Audio: '+ac.state+', '+(voice?'voice':'music')+' mode';
+   if(rms<.002)return;
+   an.getFloatFrequencyData(d);
+   const mag=Array.from(d,v=>10**(v/20)),max=Math.max(...mag.slice(10,1500));
+   const near=f=>Math.max(...mag.slice(Math.floor(f*.985/bin),Math.ceil(f*1.015/bin)+1));
+   let best=0,m=0;
+   for(let n=36;n<=84;n++){const f=440*2**((n-69)/12);if(near(f)<max*.08)continue;
+    let s=0;for(let h=1;h<=5;h++)s+=near(f*h)/h;if(s>best){best=s;m=n}}
+   if(m)$('note').textContent='Heard: '+['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][m%12]+(Math.floor(m/12)-1);
+  },100);
+ }catch(e){$('info').textContent='Error: '+e.message}
+}
+$('a').onclick=()=>start(false);$('b').onclick=()=>start(true);
+</script>
